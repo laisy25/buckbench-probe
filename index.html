@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="BuckBench probe: an exact-mode interactive Buck converter study."
+    />
+    <title>BuckBench · 开关降压变换器探针</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">SWITCHED-MODE POWER · FEASIBILITY PROBE</p>
+          <h1>BuckBench<span class="dot">.</span></h1>
+          <p class="lede">
+            非理想 Buck 变换器的周期稳态观察台。切换导通模态，查看电感电流在
+            CCM / DCM 之间的转变。
+          </p>
+        </div>
+        <div class="masthead-right">
+          <div id="modeBadge" class="mode-badge">CCM</div>
+          <p id="clockLine" class="clock-line mono muted">—</p>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="panel controls" aria-labelledby="controls-title">
+          <div class="panel-heading">
+            <h2 id="controls-title">工作点</h2>
+            <button id="resetBtn" class="text-button" type="button">恢复默认</button>
+          </div>
+          <div id="controls" class="control-list"></div>
+          <div class="preset-block">
+            <p class="mini-label">预设</p>
+            <div class="preset-row">
+              <button class="preset" type="button" data-preset="default">12 V 基准</button>
+              <button class="preset" type="button" data-preset="dcm">轻载 DCM</button>
+              <button class="preset" type="button" data-preset="ideal">理想模型</button>
+            </div>
+          </div>
+        </aside>
+
+        <section class="workspace">
+          <div class="top-row">
+            <section class="panel schematic-panel" aria-labelledby="schematic-title">
+              <div class="panel-heading">
+                <h2 id="schematic-title">电路</h2>
+                <span class="mini-label">Ron · RL · Vf 已计入</span>
+              </div>
+              <div class="schematic-scroll">
+              <svg
+                id="schematic"
+                class="schematic"
+                viewBox="0 0 920 258"
+                role="img"
+                aria-label="带开关电阻、电感绕组电阻和二极管正向压降的 Buck 变换器原理图"
+              >
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb454" />
+                  </marker>
+                </defs>
+                <!-- input rail and source -->
+                <path class="wire" d="M 80 58 H 286" />
+                <path class="wire" d="M 80 58 V 92" />
+                <circle class="source" cx="80" cy="132" r="40" />
+                <text x="80" y="115" class="source-sign" text-anchor="middle">+</text>
+                <text x="80" y="162" class="source-sign" text-anchor="middle">−</text>
+                <path class="wire" d="M 80 172 V 205" />
+                <text id="vinLabel" x="126" y="132" class="schematic-label">Vin 12 V</text>
+                <!-- series switch -->
+                <circle class="node" cx="286" cy="58" r="4" />
+                <path class="switch-contact" d="M 286 48 V 68" />
+                <path class="switch-blade" d="M 286 58 L 326 39" />
+                <path class="switch-contact" d="M 336 48 V 68" />
+                <path class="wire" d="M 336 58 H 430" />
+                <text x="302" y="28" class="schematic-label">S</text>
+                <text id="ronLabel" x="340" y="96" class="schematic-small">Ron 20 mΩ</text>
+                <!-- freewheel diode, cathode at switch node -->
+                <circle class="node" cx="430" cy="58" r="4" />
+                <path class="wire" d="M 430 58 V 110" />
+                <path class="diode" d="M 409 138 H 451 L 430 110 Z" />
+                <path class="diode" d="M 407 110 H 453" />
+                <path class="wire" d="M 430 138 V 205" />
+                <text id="vfLabel" x="462" y="132" class="schematic-small">D · Vf 0.35 V</text>
+                <!-- inductor winding -->
+                <path class="inductor" d="M 430 58 q 22 -34 44 0 q 22 -34 44 0 q 22 -34 44 0 q 22 -34 44 0" />
+                <path class="wire" d="M 606 58 H 790" />
+                <text x="514" y="35" class="schematic-label">L</text>
+                <text id="rlLabel" x="514" y="90" class="schematic-small">RL 50 mΩ</text>
+                <!-- output capacitor -->
+                <circle class="node" cx="650" cy="58" r="4" />
+                <path class="wire" d="M 650 58 V 118" />
+                <path class="wire" d="M 650 158 V 205" />
+                <path class="wire" d="M 618 118 H 682" />
+                <path class="wire" d="M 618 158 H 682" />
+                <text x="694" y="146" class="schematic-label">C</text>
+                <!-- load -->
+                <circle class="node" cx="790" cy="58" r="4" />
+                <rect class="load" x="771" y="118" width="38" height="68" rx="4" />
+                <path class="wire" d="M 790 58 V 118" />
+                <path class="wire" d="M 790 186 V 205" />
+                <text x="822" y="150" class="schematic-label">R</text>
+                <text x="822" y="169" class="schematic-small">负载</text>
+                <!-- ground rail -->
+                <path class="wire" d="M 80 205 H 790" />
+                <path class="wire" d="M 430 205 V 217" />
+                <path class="wire" d="M 418 217 H 442" />
+                <path class="wire" d="M 423 225 H 437" />
+                <path class="wire" d="M 428 233 H 432" />
+                <!-- current arrow -->
+                <path class="current-arrow" d="M 678 88 H 748" marker-end="url(#arrow)" />
+                <text id="ilLabel" x="674" y="76" class="schematic-small">iL</text>
+                <text id="voutLabel" x="708" y="245" class="schematic-small">Vo —</text>
+              </svg>
+              </div>
+            </section>
+
+            <section class="panel readout-panel" aria-labelledby="readout-title">
+              <div class="panel-heading">
+                <h2 id="readout-title">稳态读数</h2>
+                <span id="residual" class="mini-label">残差 —</span>
+              </div>
+              <div class="readout-grid">
+                <div class="readout">
+                  <span class="readout-label">V<sub>out</sub> 平均</span>
+                  <span id="voutAvg" class="readout-value">—</span>
+                </div>
+                <div class="readout">
+                  <span class="readout-label">V<sub>out</sub> 纹波</span>
+                  <span id="voutRipple" class="readout-value">—</span>
+                </div>
+                <div class="readout">
+                  <span class="readout-label">i<sub>L</sub> 峰峰值</span>
+                  <span id="ilRipple" class="readout-value">—</span>
+                </div>
+                <div class="readout">
+                  <span class="readout-label">效率</span>
+                  <span id="efficiency" class="readout-value">—</span>
+                </div>
+                <div class="readout">
+                  <span class="readout-label">输入功率</span>
+                  <span id="pIn" class="readout-value">—</span>
+                </div>
+                <div class="readout">
+                  <span class="readout-label">DCM 空档</span>
+                  <span id="idlePercent" class="readout-value">—</span>
+                </div>
+              </div>
+              <p id="modeNote" class="mode-note">
+                计算周期稳态：先求周期边界，再核对导通区间。
+              </p>
+            </section>
+          </div>
+
+          <section class="panel scope-panel" aria-labelledby="scope-title">
+            <div class="panel-heading wrap-heading">
+              <h2 id="scope-title">周期波形</h2>
+              <div class="scope-tools">
+                <label class="cursor-control" for="cursorInput">
+                  <span>游标</span>
+                  <input id="cursorInput" type="range" min="0" max="1" value="0.36" step="0.001" />
+                  <output id="cursorTime" class="mono">—</output>
+                </label>
+              </div>
+            </div>
+            <div class="scope-readout">
+              <span><i class="swatch swatch-vsw"></i>v<sub>SW</sub> <b id="cursorVsw">—</b></span>
+              <span><i class="swatch swatch-vout"></i>v<sub>out</sub> <b id="cursorVout">—</b></span>
+              <span><i class="swatch swatch-il"></i>i<sub>L</sub> <b id="cursorIl">—</b></span>
+              <span id="cursorMode" class="mode-chip">—</span>
+            </div>
+            <div class="charts">
+              <div class="chart-wrap">
+                <canvas id="voltageChart" aria-label="开关节点电压和输出电压波形图"></canvas>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="currentChart" aria-label="电感电流波形图"></canvas>
+              </div>
+            </div>
+          </section>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>本次制作的可行性探针，不是交付成品。求解器与界面均为原创；无外部字体、图片或 CDN。</p>
+        <p class="mono">MIT · exact affine modes · event-aligned samples</p>
+      </footer>
+    </div>
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>
